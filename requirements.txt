@@ -1,0 +1,6 @@
+apify-client
+groq
+PyYAML
+python-dotenv
+requests
+pytrends

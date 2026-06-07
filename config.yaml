@@ -1,0 +1,25 @@
+scraper:
+  actor_id: "crawlerbros/figma-community-scraper"
+  search_queries:
+    - "figma plugin"
+  resource_type: "plugin"
+  max_plugins: 100
+  category: "all"
+  sort_by: "popular"
+
+trends:
+  geo: "US"
+  timeframe: "today 3-m"
+
+scoring:
+  weights:
+    installs: 0.40
+    likes: 0.30
+    trend_score: 0.30
+  complexity_threshold: 7
+  min_score: 0.4
+
+output:
+  top_n: 10
+  save_json: true
+  save_markdown: true
