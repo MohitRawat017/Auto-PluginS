@@ -5,21 +5,49 @@ scraper:
   resource_type: "plugin"
   max_plugins: 100
   category: "all"
-  sort_by: "popular"
+  sort_by: "trending"
 
 trends:
   geo: "US"
   timeframe: "today 3-m"
 
 scoring:
+  llm_model: "openai/gpt-oss-20b"
+  max_llm_candidates: 20
+  max_output_tokens: 500
+  reuse_previous_analysis: true
   weights:
     installs: 0.40
     likes: 0.30
     trend_score: 0.30
   complexity_threshold: 7
-  min_score: 0.4
+  min_score: 0.2
+
+opportunity_filters:
+  max_install_count: 500000
+  max_complexity_score: 7
+  min_description_words: 20
+  reject_keywords:
+    - "saturated"
+    - "dominant"
+    - "overcrowded"
+    - "market leader"
+    - "no clear gap"
 
 output:
   top_n: 10
   save_json: true
   save_markdown: true
+
+phase2:
+  models:
+    enrichment: "groq/compound-mini"
+    scoring: "openai/gpt-oss-20b"
+  max_scoring_candidates: 5
+  max_enrichment_candidates: 3
+  max_output_tokens: 300
+  brief_max_output_tokens: 600
+  scoring_confidence_threshold: 6.5
+  web_search_enabled: false
+  search_country: "united states"
+  hard_filters: {}

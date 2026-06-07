@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from filters.hard_filters import opportunity_rejection_reason
+
 
 @dataclass
 class Database:
@@ -80,6 +82,24 @@ class Database:
             conn.commit()
 
     @staticmethod
+    def _resolve_weights(
+        weights: dict[str, Any],
+        trends_available: bool,
+    ) -> tuple[float, float, float]:
+        """Return (w_installs, w_likes, w_trend) redistributing trend weight when unavailable."""
+        w_installs = float(weights.get("installs", 0.40))
+        w_likes = float(weights.get("likes", 0.30))
+        w_trend = float(weights.get("trend_score", 0.30))
+        if not trends_available:
+            available_weight = w_installs + w_likes
+            if available_weight <= 0:
+                raise ValueError("Install and like weights cannot both be zero.")
+            w_installs /= available_weight
+            w_likes /= available_weight
+            w_trend = 0.0
+        return w_installs, w_likes, w_trend
+
+    @staticmethod
     def _normalize_to_unit(value: float, min_value: float, max_value: float) -> float:
         if max_value == min_value:
             return 0.0
@@ -108,19 +128,10 @@ class Database:
         max_installs = max((r[1] or 0) for r in rows)
         max_likes = max((r[2] or 0) for r in rows)
 
-        w_installs = float(weights.get("installs", 0.40))
-        w_likes = float(weights.get("likes", 0.30))
-        w_trend = float(weights.get("trend_score", 0.30))
         trends_available = any(
             row[4] == "ok" and row[3] is not None for row in rows
         )
-        if not trends_available:
-            available_weight = w_installs + w_likes
-            if available_weight <= 0:
-                raise ValueError("Install and like weights cannot both be zero.")
-            w_installs /= available_weight
-            w_likes /= available_weight
-            w_trend = 0.0
+        w_installs, w_likes, w_trend = self._resolve_weights(weights, trends_available)
 
         for row_id, install_count, like_count, trend_score, trend_status in rows:
             install_unit = self._normalize_to_unit(float(install_count or 0), 0.0, float(max_installs or 0))
@@ -222,6 +233,11 @@ class Database:
         run_id: str,
         complexity_threshold: int,
         weights: dict[str, Any],
+        model: str = "openai/gpt-oss-20b",
+        max_llm_candidates: int = 20,
+        max_output_tokens: int = 500,
+        reuse_previous_analysis: bool = True,
+        opportunity_filters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         """
         Runs Groq scoring for complexity + opportunity_note; persists to DB.
@@ -238,11 +254,63 @@ class Database:
             p.setdefault("differentiation_angle", None)
             p.setdefault("filtered_out", False)
 
+        max_installs = max((int(p.get("install_count") or 0) for p in plugins), default=0)
+        max_likes = max((int(p.get("like_count") or 0) for p in plugins), default=0)
+        trends_available = any(
+            p.get("trend_status") == "ok" and p.get("trend_score") is not None
+            for p in plugins
+        )
+        w_installs, w_likes, w_trend = self._resolve_weights(weights, trends_available)
+
+        def priority_score(plugin: dict[str, Any]) -> float:
+            install_unit = self._normalize_to_unit(
+                float(plugin.get("install_count") or 0),
+                0.0,
+                float(max_installs or 0),
+            )
+            like_unit = self._normalize_to_unit(
+                float(plugin.get("like_count") or 0),
+                0.0,
+                float(max_likes or 0),
+            )
+            trend_unit = (
+                float(plugin.get("trend_score") or 0) / 100.0
+                if plugin.get("trend_status") == "ok"
+                and plugin.get("trend_score") is not None
+                else 0.5
+            )
+            return (
+                install_unit * w_installs
+                + like_unit * w_likes
+                + trend_unit * w_trend
+            )
+
+        eligible_plugins = [
+            plugin
+            for plugin in plugins
+            if not opportunity_filters
+            or opportunity_rejection_reason(plugin, opportunity_filters) is None
+        ]
+        candidates = sorted(
+            eligible_plugins,
+            key=lambda p: (
+                -priority_score(p),
+                -(int(p.get("install_count") or 0)),
+                -(int(p.get("like_count") or 0)),
+                str(p.get("name") or "").lower(),
+            ),
+        )[: max(0, max_llm_candidates)]
+
         self.insert_plugins(run_id=run_id, plugins=plugins)
 
-        from groq import Groq  # dependency verification at runtime
-
-        client = Groq(api_key=groq_api_key)
+        to_score = []
+        for plugin in candidates:
+            if reuse_previous_analysis and self._reuse_previous_analysis(
+                run_id=run_id,
+                plugin=plugin,
+            ):
+                continue
+            to_score.append(plugin)
 
         system_prompt = (
             "You are producing a grounded competitive-research brief for a Figma plugin.\n"
@@ -259,11 +327,16 @@ class Database:
             "AI image generation. Score lower for simple UI overlays, text tools, export helpers, color tools.\n"
         )
 
-        # Minimal batching to keep implementation simple and verifiable.
-        for idx, plugin in enumerate(plugins):
+        if to_score:
+            from groq import Groq  # dependency verification at runtime
+
+            client = Groq(api_key=groq_api_key)
+
+        for plugin in to_score:
             name = plugin.get("name", "")
             description = plugin.get("description", "")
             tagline = plugin.get("tagline", "")
+
             user_prompt = (
                 f"Plugin name: {name}\n"
                 f"Tagline: {tagline}\n"
@@ -273,13 +346,14 @@ class Database:
             )
 
             resp = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model=model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
                 response_format={"type": "json_object"},
                 temperature=0,
+                max_tokens=max_output_tokens,
             )
 
             content = resp.choices[0].message.content
@@ -343,3 +417,61 @@ class Database:
             conn.commit()
 
         return plugins
+
+    def _reuse_previous_analysis(self, *, run_id: str, plugin: dict[str, Any]) -> bool:
+        name = plugin.get("name")
+        description = plugin.get("description")
+        url = plugin.get("url")
+
+        with self.connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT complexity_score, opportunity_note, concept_summary,
+                       target_user, problem_statement, key_features,
+                       differentiation_angle, filtered_out
+                FROM plugin_ideas
+                WHERE run_id != ?
+                  AND complexity_score IS NOT NULL
+                  AND (
+                    (url IS NOT NULL AND url != '' AND url = ?)
+                    OR (name = ? AND description = ?)
+                  )
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (run_id, url, name, description),
+            )
+            previous = cur.fetchone()
+            if previous is None:
+                return False
+
+            cur.execute(
+                """
+                UPDATE plugin_ideas
+                SET complexity_score = ?,
+                    opportunity_note = ?,
+                    concept_summary = ?,
+                    target_user = ?,
+                    problem_statement = ?,
+                    key_features = ?,
+                    differentiation_angle = ?,
+                    filtered_out = ?
+                WHERE run_id = ? AND name = ? AND description = ?
+                """,
+                (
+                    previous[0],
+                    previous[1],
+                    previous[2],
+                    previous[3],
+                    previous[4],
+                    previous[5],
+                    previous[6],
+                    previous[7],
+                    run_id,
+                    name,
+                    description,
+                ),
+            )
+            conn.commit()
+            return True

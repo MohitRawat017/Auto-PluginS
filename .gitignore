@@ -13,4 +13,5 @@ claude.md
 plan/
 .*env
 results/
+logs/
 tests/

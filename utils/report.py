@@ -3,6 +3,8 @@ import os
 import sqlite3
 from typing import Any
 
+from filters.hard_filters import opportunity_rejection_reason
+
 
 def generate_report(
     *,
@@ -12,6 +14,7 @@ def generate_report(
     min_score: float,
     save_json: bool,
     save_markdown: bool,
+    opportunity_filters: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     os.makedirs("results", exist_ok=True)
 
@@ -27,61 +30,35 @@ def generate_report(
               trend_score, trend_keyword, trend_status,
               complexity_score, combined_score, score_breakdown,
               opportunity_note, concept_summary, target_user,
-              problem_statement, key_features, differentiation_angle
+              problem_statement, key_features, differentiation_angle,
+              filtered_out
             FROM plugin_ideas
             WHERE run_id = ?
-              AND (filtered_out = 0 OR filtered_out IS NULL)
+              AND complexity_score IS NOT NULL
               AND combined_score >= ?
             ORDER BY combined_score DESC,
                      install_count DESC,
                      like_count DESC,
                      name COLLATE NOCASE ASC
-            LIMIT ?
             """,
-            (run_id, min_score, top_n),
+            (run_id, min_score),
         )
         rows = cur.fetchall()
 
     top: list[dict[str, Any]] = []
-    for idx, row in enumerate(rows, start=1):
-        top.append(
-            {
-                "rank": idx,
-                "name": row["name"],
-                "description": row["description"],
-                "tagline": row["tagline"] or "",
-                "category": row["category"],
-                "creator_name": row["creator_name"] or "",
-                "url": row["url"] or "",
-                "editor_types": json.loads(row["editor_types"] or "[]"),
-                "install_count": row["install_count"],
-                "like_count": row["like_count"],
-                "trend_score": (
-                    float(row["trend_score"])
-                    if row["trend_score"] is not None
-                    else None
-                ),
-                "trend_keyword": row["trend_keyword"] or "",
-                "trend_status": row["trend_status"] or "unknown",
-                "complexity_score": (
-                    int(row["complexity_score"])
-                    if row["complexity_score"] is not None
-                    else None
-                ),
-                "combined_score": (
-                    float(row["combined_score"])
-                    if row["combined_score"] is not None
-                    else 0.0
-                ),
-                "score_breakdown": json.loads(row["score_breakdown"] or "{}"),
-                "opportunity_note": row["opportunity_note"] or "",
-                "concept_summary": row["concept_summary"] or row["description"] or "",
-                "target_user": row["target_user"] or "",
-                "problem_statement": row["problem_statement"] or "",
-                "key_features": json.loads(row["key_features"] or "[]"),
-                "differentiation_angle": row["differentiation_angle"] or "",
-            }
-        )
+    excluded_count = 0
+    for row in rows:
+        item = _row_to_item(row)
+        if row["filtered_out"] or (
+            opportunity_filters
+            and opportunity_rejection_reason(item, opportunity_filters)
+        ):
+            excluded_count += 1
+            continue
+        item["rank"] = len(top) + 1
+        top.append(item)
+        if len(top) >= top_n:
+            break
 
     if save_json:
         with open("results/output.json", "w", encoding="utf-8") as output_file:
@@ -92,6 +69,13 @@ def generate_report(
             report_file.write("# Figma Plugin Research Report\n")
             report_file.write(f"Run: {run_id}\n\n")
             report_file.write(f"## Top {len(top)} Plugin Opportunities\n\n")
+            report_file.write(
+                f"Filtered before Phase 2 handoff: {excluded_count}\n\n"
+            )
+            if len(top) < top_n:
+                report_file.write(
+                    f"Only {len(top)} candidates met the configured filters.\n\n"
+                )
             for item in top:
                 report_file.write(
                     f"### {item['rank']}. {item['name']} - "
@@ -143,3 +127,42 @@ def generate_report(
                 report_file.write("\n")
 
     return top
+
+
+def _row_to_item(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "rank": 0,
+        "name": row["name"],
+        "description": row["description"],
+        "tagline": row["tagline"] or "",
+        "category": row["category"],
+        "creator_name": row["creator_name"] or "",
+        "url": row["url"] or "",
+        "editor_types": json.loads(row["editor_types"] or "[]"),
+        "install_count": row["install_count"],
+        "like_count": row["like_count"],
+        "trend_score": (
+            float(row["trend_score"])
+            if row["trend_score"] is not None
+            else None
+        ),
+        "trend_keyword": row["trend_keyword"] or "",
+        "trend_status": row["trend_status"] or "unknown",
+        "complexity_score": (
+            int(row["complexity_score"])
+            if row["complexity_score"] is not None
+            else None
+        ),
+        "combined_score": (
+            float(row["combined_score"])
+            if row["combined_score"] is not None
+            else 0.0
+        ),
+        "score_breakdown": json.loads(row["score_breakdown"] or "{}"),
+        "opportunity_note": row["opportunity_note"] or "",
+        "concept_summary": row["concept_summary"] or row["description"] or "",
+        "target_user": row["target_user"] or "",
+        "problem_statement": row["problem_statement"] or "",
+        "key_features": json.loads(row["key_features"] or "[]"),
+        "differentiation_angle": row["differentiation_angle"] or "",
+    }

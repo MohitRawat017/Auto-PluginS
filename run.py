@@ -26,6 +26,7 @@ def main():
     trends_cfg = config.get("trends", {})
     scoring_cfg = config["scoring"]
     output_cfg = config["output"]
+    opportunity_filters = config.get("opportunity_filters", {})
 
     apify_token = os.getenv("APIFY_API_TOKEN")
     groq_api_key = os.getenv("GROQ_API_KEY")
@@ -58,10 +59,6 @@ def main():
         timeframe=str(trends_cfg.get("timeframe", "today 3-m")),
     )
 
-    # Deterministic formula + persist base fields
-    for p in plugins:
-        p["combined_score"] = 0.0
-
     # Groq complexity scoring + filtering + persist
     db.score_and_persist_with_groq(
         groq_api_key=groq_api_key,
@@ -69,6 +66,13 @@ def main():
         run_id=run_id,
         complexity_threshold=int(scoring_cfg["complexity_threshold"]),
         weights=scoring_cfg.get("weights", {}),
+        model=str(scoring_cfg.get("llm_model", "openai/gpt-oss-20b")),
+        max_llm_candidates=int(scoring_cfg.get("max_llm_candidates", 20)),
+        max_output_tokens=int(scoring_cfg.get("max_output_tokens", 500)),
+        reuse_previous_analysis=bool(
+            scoring_cfg.get("reuse_previous_analysis", True)
+        ),
+        opportunity_filters=opportunity_filters,
     )
 
     top = generate_report(
@@ -78,6 +82,7 @@ def main():
         min_score=float(scoring_cfg["min_score"]),
         save_json=bool(output_cfg.get("save_json", True)),
         save_markdown=bool(output_cfg.get("save_markdown", True)),
+        opportunity_filters=opportunity_filters,
     )
 
     # A small console confirmation for manual runs
