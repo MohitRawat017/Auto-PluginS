@@ -3,7 +3,7 @@ import os
 import sqlite3
 from typing import Any
 
-from filters.hard_filters import opportunity_rejection_reason
+from pipeline.filters.hard_filters import opportunity_rejection_reason
 
 
 def generate_report(
@@ -69,22 +69,18 @@ def generate_report(
             report_file.write("# Figma Plugin Research Report\n")
             report_file.write(f"Run: {run_id}\n\n")
             report_file.write(f"## Top {len(top)} Plugin Opportunities\n\n")
-            report_file.write(
-                f"Filtered before Phase 2 handoff: {excluded_count}\n\n"
-            )
+            report_file.write(f"Filtered before Phase 2 handoff: {excluded_count}\n\n")
             if len(top) < top_n:
                 report_file.write(
                     f"Only {len(top)} candidates met the configured filters.\n\n"
                 )
             for item in top:
                 report_file.write(
-                    f"### {item['rank']}. {item['name']} - "
-                    f"Score: {item['combined_score']:.2f}\n"
+                    f"### {item['rank']}. {item['name']} - Score: {item['combined_score']:.2f}\n"
                 )
                 report_file.write(f"Category: {item['category']}\n")
                 report_file.write(
-                    f"Installs: {item['install_count']:,} | "
-                    f"Likes: {item['like_count']:,}\n"
+                    f"Installs: {item['install_count']:,} | Likes: {item['like_count']:,}\n"
                 )
                 trend_display = (
                     str(int(item["trend_score"]))
@@ -92,38 +88,23 @@ def generate_report(
                     else f"unavailable ({item['trend_status']})"
                 )
                 report_file.write(
-                    f"Trend: {trend_display} | "
-                    f"Keyword: {item['trend_keyword'] or 'n/a'}\n"
+                    f"Trend: {trend_display} | Keyword: {item['trend_keyword'] or 'n/a'}\n"
                 )
                 if item["complexity_score"] is not None:
-                    report_file.write(
-                        f"Complexity: {item['complexity_score']}/10\n"
-                    )
-                report_file.write(
-                    f"Opportunity: {item['opportunity_note']}\n\n"
-                )
+                    report_file.write(f"Complexity: {item['complexity_score']}/10\n")
+                report_file.write(f"Opportunity: {item['opportunity_note']}\n\n")
                 if item["concept_summary"]:
-                    report_file.write(
-                        f"Concept: {item['concept_summary']}\n"
-                    )
+                    report_file.write(f"Concept: {item['concept_summary']}\n")
                 if item["target_user"]:
-                    report_file.write(
-                        f"Target user: {item['target_user']}\n"
-                    )
+                    report_file.write(f"Target user: {item['target_user']}\n")
                 if item["problem_statement"]:
-                    report_file.write(
-                        f"Problem: {item['problem_statement']}\n"
-                    )
+                    report_file.write(f"Problem: {item['problem_statement']}\n")
                 if item["key_features"]:
                     report_file.write(
-                        "Candidate features: "
-                        + "; ".join(item["key_features"])
-                        + "\n"
+                        "Candidate features: " + "; ".join(item["key_features"]) + "\n"
                     )
                 if item["differentiation_angle"]:
-                    report_file.write(
-                        f"Differentiation: {item['differentiation_angle']}\n"
-                    )
+                    report_file.write(f"Differentiation: {item['differentiation_angle']}\n")
                 report_file.write("\n")
 
     return top
@@ -142,21 +123,15 @@ def _row_to_item(row: sqlite3.Row) -> dict[str, Any]:
         "install_count": row["install_count"],
         "like_count": row["like_count"],
         "trend_score": (
-            float(row["trend_score"])
-            if row["trend_score"] is not None
-            else None
+            float(row["trend_score"]) if row["trend_score"] is not None else None
         ),
         "trend_keyword": row["trend_keyword"] or "",
         "trend_status": row["trend_status"] or "unknown",
         "complexity_score": (
-            int(row["complexity_score"])
-            if row["complexity_score"] is not None
-            else None
+            int(row["complexity_score"]) if row["complexity_score"] is not None else None
         ),
         "combined_score": (
-            float(row["combined_score"])
-            if row["combined_score"] is not None
-            else 0.0
+            float(row["combined_score"]) if row["combined_score"] is not None else 0.0
         ),
         "score_breakdown": json.loads(row["score_breakdown"] or "{}"),
         "opportunity_note": row["opportunity_note"] or "",

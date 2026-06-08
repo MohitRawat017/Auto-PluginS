@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from filters.hard_filters import opportunity_rejection_reason
+from pipeline.filters.hard_filters import opportunity_rejection_reason
 
 
 @dataclass
@@ -111,7 +111,6 @@ class Database:
         return v
 
     def _compute_combined_scores_for_run(self, cur, run_id: str, weights: dict[str, Any]) -> None:
-        # Fetch all rows for this run to compute dataset-relative normalization.
         cur.execute(
             """
             SELECT id, install_count, like_count, trend_score, trend_status
@@ -239,11 +238,6 @@ class Database:
         reuse_previous_analysis: bool = True,
         opportunity_filters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        """
-        Runs Groq scoring for complexity + opportunity_note; persists to DB.
-        Also recomputes combined_score using dataset-relative normalization.
-        """
-        # Insert base rows first (combined_score provisional already computed in run.py).
         for p in plugins:
             p.setdefault("complexity_score", None)
             p.setdefault("opportunity_note", None)
@@ -264,30 +258,20 @@ class Database:
 
         def priority_score(plugin: dict[str, Any]) -> float:
             install_unit = self._normalize_to_unit(
-                float(plugin.get("install_count") or 0),
-                0.0,
-                float(max_installs or 0),
+                float(plugin.get("install_count") or 0), 0.0, float(max_installs or 0),
             )
             like_unit = self._normalize_to_unit(
-                float(plugin.get("like_count") or 0),
-                0.0,
-                float(max_likes or 0),
+                float(plugin.get("like_count") or 0), 0.0, float(max_likes or 0),
             )
             trend_unit = (
                 float(plugin.get("trend_score") or 0) / 100.0
-                if plugin.get("trend_status") == "ok"
-                and plugin.get("trend_score") is not None
+                if plugin.get("trend_status") == "ok" and plugin.get("trend_score") is not None
                 else 0.5
             )
-            return (
-                install_unit * w_installs
-                + like_unit * w_likes
-                + trend_unit * w_trend
-            )
+            return install_unit * w_installs + like_unit * w_likes + trend_unit * w_trend
 
         eligible_plugins = [
-            plugin
-            for plugin in plugins
+            plugin for plugin in plugins
             if not opportunity_filters
             or opportunity_rejection_reason(plugin, opportunity_filters) is None
         ]
@@ -305,10 +289,7 @@ class Database:
 
         to_score = []
         for plugin in candidates:
-            if reuse_previous_analysis and self._reuse_previous_analysis(
-                run_id=run_id,
-                plugin=plugin,
-            ):
+            if reuse_previous_analysis and self._reuse_previous_analysis(run_id=run_id, plugin=plugin):
                 continue
             to_score.append(plugin)
 
@@ -328,8 +309,7 @@ class Database:
         )
 
         if to_score:
-            from groq import Groq  # dependency verification at runtime
-
+            from groq import Groq
             client = Groq(api_key=groq_api_key)
 
         for plugin in to_score:
@@ -368,15 +348,11 @@ class Database:
                 or "Insufficient source evidence to define the problem."
             )
             key_features = [
-                str(feature)
-                for feature in parsed.get("key_features", [])
-                if str(feature).strip()
+                str(feature) for feature in parsed.get("key_features", []) if str(feature).strip()
             ][:6]
             differentiation_angle = str(
-                parsed.get("differentiation_angle")
-                or "Requires further competitive validation."
+                parsed.get("differentiation_angle") or "Requires further competitive validation."
             )
-
             filtered_out = complexity_score > complexity_threshold
 
             with self.connect() as conn:
@@ -384,33 +360,20 @@ class Database:
                 cur.execute(
                     """
                     UPDATE plugin_ideas
-                    SET complexity_score = ?,
-                        opportunity_note = ?,
-                        concept_summary = ?,
-                        target_user = ?,
-                        problem_statement = ?,
-                        key_features = ?,
-                        differentiation_angle = ?,
-                        filtered_out = ?
+                    SET complexity_score = ?, opportunity_note = ?, concept_summary = ?,
+                        target_user = ?, problem_statement = ?, key_features = ?,
+                        differentiation_angle = ?, filtered_out = ?
                     WHERE run_id = ? AND name = ? AND description = ?
                     """,
                     (
-                        complexity_score,
-                        opportunity_note,
-                        concept_summary,
-                        target_user,
-                        problem_statement,
-                        json.dumps(key_features),
-                        differentiation_angle,
-                        1 if filtered_out else 0,
-                        run_id,
-                        name,
-                        description,
+                        complexity_score, opportunity_note, concept_summary,
+                        target_user, problem_statement, json.dumps(key_features),
+                        differentiation_angle, 1 if filtered_out else 0,
+                        run_id, name, description,
                     ),
                 )
                 conn.commit()
 
-        # Recompute combined_score using dataset-relative normalization per plan.
         with self.connect() as conn:
             cur = conn.cursor()
             self._compute_combined_scores_for_run(cur, run_id, weights)
@@ -449,29 +412,12 @@ class Database:
             cur.execute(
                 """
                 UPDATE plugin_ideas
-                SET complexity_score = ?,
-                    opportunity_note = ?,
-                    concept_summary = ?,
-                    target_user = ?,
-                    problem_statement = ?,
-                    key_features = ?,
-                    differentiation_angle = ?,
-                    filtered_out = ?
+                SET complexity_score = ?, opportunity_note = ?, concept_summary = ?,
+                    target_user = ?, problem_statement = ?, key_features = ?,
+                    differentiation_angle = ?, filtered_out = ?
                 WHERE run_id = ? AND name = ? AND description = ?
                 """,
-                (
-                    previous[0],
-                    previous[1],
-                    previous[2],
-                    previous[3],
-                    previous[4],
-                    previous[5],
-                    previous[6],
-                    previous[7],
-                    run_id,
-                    name,
-                    description,
-                ),
+                (*previous, run_id, name, description),
             )
             conn.commit()
             return True

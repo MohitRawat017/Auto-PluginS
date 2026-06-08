@@ -7,13 +7,13 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agents.selector import build_brief, score_idea, select_winner
-from enrichment.web_enricher import EMPTY_ENRICHMENT, enrich_idea
-from filters.hard_filters import apply_hard_filters, utc_now
+from pipeline.agents.selector import build_brief, score_idea, select_winner
+from pipeline.enrichment.web_enricher import EMPTY_ENRICHMENT, enrich_idea
+from pipeline.filters.hard_filters import apply_hard_filters, utc_now
 
 
 def load_config(path: str = "config.yaml") -> dict[str, Any]:

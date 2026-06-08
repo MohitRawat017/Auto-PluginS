@@ -8,11 +8,11 @@ from typing import Any
 import yaml
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agents.prd_generator import generate_prd, match_figma_api
+from pipeline.agents.prd_generator import generate_prd, match_figma_api
 
 
 def load_config(path: str = "config.yaml") -> dict[str, Any]:

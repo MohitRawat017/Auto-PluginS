@@ -3,3 +3,4 @@ groq
 PyYAML
 python-dotenv
 pytrends
+esprima2

@@ -5,10 +5,10 @@ from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
-from db.database import Database
-from scrapers.apify_scraper import fetch_plugins_from_apify
-from trends.google_trends import get_trend_scores_for_plugins
-from utils.report import generate_report
+from pipeline.db.database import Database
+from pipeline.scrapers.apify_scraper import fetch_plugins_from_apify
+from pipeline.trends.google_trends import get_trend_scores_for_plugins
+from pipeline.utils.report import generate_report
 
 
 def load_config():
@@ -38,7 +38,7 @@ def main():
 
     run_id = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-    db = Database(db_path="db/pipeline.db")
+    db = Database(db_path="data/pipeline.db")
     db.ensure_schema()
 
     plugins = fetch_plugins_from_apify(
@@ -85,7 +85,6 @@ def main():
         opportunity_filters=opportunity_filters,
     )
 
-    # A small console confirmation for manual runs
     print(f"Phase 1 complete. Generated {len(top)} top ideas for run_id={run_id}")
 
 
