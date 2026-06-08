@@ -62,13 +62,21 @@ phase3:
 phase4:
   model: "deepseek-ai/deepseek-v4-flash"
   api_base: "https://integrate.api.nvidia.com/v1"
-  max_output_tokens: 8192          # code.js for complex plugins can exceed 4096 — 8192 prevents truncation
-  request_timeout_seconds: 300     # per-chunk read timeout in httpx streaming — code.js needs headroom
-  rate_limit_rpm: 40               # NVIDIA NIM free tier hard limit
-  rate_limit_buffer: 0.8           # effective 32 RPM
+  max_output_tokens: 8192
+  request_timeout_seconds: 300
+  rate_limit_rpm: 40
+  rate_limit_buffer: 0.8
   retry_on_failure: true
   max_retries_per_file: 1
-  enable_thinking: false           # keep off for speed; deepseek-v4-flash kwarg is "thinking"
+  enable_thinking: false
   output_dir: "output"
+
+phase5:
+  readme_model: "openai/gpt-oss-20b"
+  metadata_model: "openai/gpt-oss-20b"
+  max_output_tokens: 800
+  version: "0.1.0"
+  output_dir: "output"
+  pipeline_meta_dir: "pipeline_meta"
 
 

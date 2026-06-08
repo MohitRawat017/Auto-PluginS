@@ -124,20 +124,42 @@ def _build_user_message(
             "IMPORTANT: When building scan results to send to ui.html, each result object "
             "must include a `nodeId` property set to the node's `.id` value. "
             "The UI uses `item.nodeId` to select layers on click.\n\n"
+            "REQUIRED: The very first line of code.js MUST be a comment listing every "
+            "message type string that code.js listens for from ui.html. Use this exact format:\n"
+            "// MESSAGE_TYPES: TYPE_ONE, TYPE_TWO, TYPE_THREE\n"
+            "Every string in figma.ui.onmessage that checks msg.type must appear in this list. "
+            "The ui.html generator will read this line to know exactly what to send.\n\n"
             "Output only the JavaScript. No markdown, no fences."
         )
     if filename == "ui.html":
         code_js = context.get("code.js", "")
-        # Extract postMessage type strings from code.js to inform ui.html
-        msg_types = re.findall(r'postMessage\(\{[^}]*type["\s]*:["\s]*["\']([A-Z_]+)["\']', code_js)
+        msg_types = _extract_message_types(code_js)
         return (
             f"Generate ui.html for this plugin.\n\n"
             f"Plugin name: {name}\n"
             f"Features the UI must support: {json.dumps(p0)}\n"
-            f"Message types from code.js: {json.dumps(list(set(msg_types)))}\n\n"
+            f"Message types that code.js listens for (use these EXACT strings in postMessage calls):\n"
+            f"{json.dumps(msg_types)}\n\n"
+            "CRITICAL: Every button or action in the UI that triggers plugin logic MUST send "
+            "a postMessage with a type string from the list above. Do not invent new type names.\n\n"
             "Output only the HTML file content. No markdown, no fences."
         )
     raise ValueError(f"Unknown filename: {filename}")
+
+
+def _extract_message_types(code_js: str) -> list[str]:
+    """
+    Parse the required // MESSAGE_TYPES: comment from the first line of code.js.
+    Falls back to regex scan if the comment is absent (e.g. on a retry with old code).
+    """
+    first_line = code_js.split("\n", 1)[0] if code_js else ""
+    match = re.match(r"//\s*MESSAGE_TYPES:\s*(.+)", first_line)
+    if match:
+        return [t.strip() for t in match.group(1).split(",") if t.strip()]
+    # Fallback: scan for msg.type === 'TYPE' patterns in onmessage handler
+    return list(dict.fromkeys(
+        re.findall(r'msg\.type\s*===?\s*["\']([A-Z_]+)["\']', code_js)
+    ))
 
 
 def _build_manifest(prd: dict[str, Any], has_ui: bool) -> tuple[str, dict[str, int]]:
