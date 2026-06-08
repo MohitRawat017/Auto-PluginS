@@ -44,10 +44,17 @@ phase2:
     enrichment: "groq/compound-mini"
     scoring: "openai/gpt-oss-20b"
   max_scoring_candidates: 5
-  max_enrichment_candidates: 3
-  max_output_tokens: 300
-  brief_max_output_tokens: 600
-  scoring_confidence_threshold: 6.5
-  web_search_enabled: false
+  max_enrichment_candidates: 5
+  max_output_tokens: 700
+  brief_max_output_tokens: 1500
+  scoring_confidence_threshold: 5.5
+  web_search_enabled: true
   search_country: "united states"
   hard_filters: {}
+
+phase3:
+  model: "openai/gpt-oss-120b"
+  max_output_tokens: 3000
+  model_rates:
+    input_per_million: 0.15
+    output_per_million: 0.60

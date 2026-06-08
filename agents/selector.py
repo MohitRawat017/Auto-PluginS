@@ -27,7 +27,7 @@ def score_idea(
     )
     user_prompt = (
         f"Plugin idea: {idea.get('name', '')}\n"
-        f"Description: {idea.get('description', '')}\n"
+        f"Description: {str(idea.get('description', ''))[:400]}\n"
         f"Category: {idea.get('category', '')}\n"
         f"Phase 1 score: {idea.get('combined_score', 0)}\n"
         f"Phase 1 opportunity note: {idea.get('opportunity_note', '')}\n"
@@ -133,7 +133,16 @@ def build_brief(
                 "role": "user",
                 "content": json.dumps(
                     {
-                        "idea": selected_idea,
+                        "idea": {
+                            "name": selected_idea.get("name"),
+                            "description": str(selected_idea.get("description") or "")[:400],
+                            "category": selected_idea.get("category"),
+                            "opportunity_note": selected_idea.get("opportunity_note"),
+                            "target_user": selected_idea.get("target_user"),
+                            "problem_statement": selected_idea.get("problem_statement"),
+                            "key_features": selected_idea.get("key_features"),
+                            "differentiation_angle": selected_idea.get("differentiation_angle"),
+                        },
                         "enrichment": enrichment,
                         "selection_reason": selection_reason,
                     },

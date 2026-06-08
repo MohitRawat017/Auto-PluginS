@@ -1,0 +1,65 @@
+figma_api_patterns:
+
+  - pattern: "read selected elements"
+    keywords: ["select", "selection", "selected", "element", "node", "read"]
+    api_methods:
+      - "figma.currentPage.selection"
+      - "node.type"
+      - "node.name"
+
+  - pattern: "react to selection changes"
+    keywords: ["select", "selection", "change", "event", "listen", "detect", "watch", "react"]
+    api_methods:
+      - "figma.on('selectionchange', callback)"
+      - "figma.currentPage.selection"
+
+  - pattern: "create or modify shapes"
+    keywords: ["create", "modify", "shape", "rectangle", "frame", "draw", "generate", "build", "make"]
+    api_methods:
+      - "figma.createRectangle()"
+      - "figma.createFrame()"
+      - "figma.createText()"
+      - "node.resize(width, height)"
+      - "node.x / node.y"
+
+  - pattern: "show plugin UI"
+    keywords: ["ui", "panel", "interface", "show", "display", "window", "popup"]
+    api_methods:
+      - "figma.showUI(__html__, { width, height })"
+      - "figma.ui.postMessage(msg)"
+      - "figma.ui.onmessage"
+
+  - pattern: "read or write text"
+    keywords: ["text", "font", "character", "content", "write", "read", "label", "copy"]
+    api_methods:
+      - "figma.loadFontAsync()"
+      - "textNode.characters"
+      - "textNode.fontSize"
+
+  - pattern: "work with colors or styles"
+    keywords: ["color", "style", "fill", "stroke", "paint", "theme", "palette"]
+    api_methods:
+      - "node.fills"
+      - "node.strokes"
+      - "figma.getLocalPaintStyles()"
+      - "figma.createPaintStyle()"
+
+  - pattern: "export or generate assets"
+    keywords: ["export", "generate", "asset", "image", "download", "file", "output"]
+    api_methods:
+      - "node.exportAsync({ format })"
+      - "figma.createImage(bytes)"
+
+  - pattern: "store plugin data"
+    keywords: ["store", "save", "persist", "cache", "storage", "remember", "data", "settings", "preference"]
+    api_methods:
+      - "figma.clientStorage.getAsync(key)"
+      - "figma.clientStorage.setAsync(key, value)"
+
+  - pattern: "traverse nodes"
+    keywords: ["traverse", "scan", "find", "search", "all", "walk", "iterate", "audit", "check", "inspect"]
+    api_methods:
+      - "figma.currentPage.findAll()"
+      - "figma.currentPage.findOne()"
+      - "node.children"
+      - "node.parent"
