@@ -9,8 +9,8 @@
    An LLM call determines the required files dynamically. E.g., it will schedule `manifest.json`, `code.js`, and (if the plugin has a UI) `ui.html`.
 3. **Code Generation & Validation Loop (`agents/code_generator.py` & `validators/static_validator.py`)**
    For each planned file:
-   - **Generate:** An LLM call (via NVIDIA NIM, e.g., `deepseek-v4-flash`) writes the raw code.
-   - **Validate:** The static validator checks for structural integrity (e.g., proper manifest fields, no ES6 imports in `code.js`, valid syntax).
+   - **Generate:** `manifest.json` is built deterministically in code with `"id": "PLUGIN_ID_PLACEHOLDER"` (an internal validator sentinel); `code.js` and `ui.html` are generated via NVIDIA NIM (e.g., `deepseek-v4-flash`).
+   - **Validate:** The static validator checks for structural integrity (e.g., `"id": "PLUGIN_ID_PLACEHOLDER"`, required manifest fields, no ES6 imports in `code.js`, valid syntax).
    - **Retry:** If validation fails, the generator is re-prompted once with the specific error context.
 4. **Final Output**
    The generated files are saved into `output/<plugin_name>/`. A `TASK_LOG.md` and a structured `logs/phase4_<run_id>.json` are created to track successes and failures.

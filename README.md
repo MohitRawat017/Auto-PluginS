@@ -178,8 +178,10 @@ Auto-PluginS/
 │   └── figma_api_reference.yaml
 ├── flow/                       # per-phase design notes (00_overview.md … 05_phase5_packaging.md)
 ├── examples/
-│   ├── sample_plugin/          # hand-written working plugin matching the Phase 4 output contract
+│   ├── sample_plugin/          # hand-written reference fixture (NOT LLM-generated)
 │   └── verify_sample.py        # offline validator run (no API keys)
+├── tests/
+│   └── test_sample_validator.py # offline unit tests for sample contract + static validator
 ├── data/pipeline.db            # tracked SQLite cache of 636 scraped plugin ideas
 └── README.md
 ```
@@ -262,9 +264,9 @@ Each command prints its result path or an alert path. If a phase stops, check `l
 - `code.js` — main-thread code that creates N rectangles, selects them, and zooms to them
 - `ui.html` — UI with a count input, Create button, and Cancel button
 
-It is **not** LLM-generated output; it is a reference fixture so visitors can see the expected structure and test the validator without credentials.
+It is **not** LLM-generated output (generated runs are written under `output/<plugin_slug>/`); it is a **hand-written reference fixture** so visitors can inspect the expected contract and exercise the validator without credentials.
 
-Validate it with the pipeline's own static validator:
+Validate it with the pipeline's own static validator (note that `verify_sample.py` expects `"id": "PLUGIN_ID_PLACEHOLDER"`):
 
 ```bash
 pip install -r requirements.txt   # provides esprima2
@@ -273,17 +275,20 @@ python examples/verify_sample.py
 
 Expected result: `manifest.json: PASS`, `code.js: PASS`, `ui.html: PASS`.
 
-To try the plugin in Figma Desktop: open **Plugins → Development → Import plugin from manifest…** and select `examples/sample_plugin/manifest.json`. If Figma rejects the placeholder ID, create a new plugin via **Plugins → Development → New plugin…** and copy the numeric ID Figma generates into `manifest.json`, then import it. Run the plugin from **Plugins → Development → Sample Rectangle Creator**.
+To load this sample plugin in Figma Desktop:
+1. Create a plugin shell via **Plugins → Development → New plugin…** and copy the numeric plugin ID Figma assigns.
+2. Replace `"PLUGIN_ID_PLACEHOLDER"` in `examples/sample_plugin/manifest.json` with that numeric ID (do not commit your personal ID back to the repo, since `verify_sample.py` checks for `"PLUGIN_ID_PLACEHOLDER"`).
+3. Open **Plugins → Development → Import plugin from manifest…**, select `examples/sample_plugin/manifest.json`, and run **Sample Rectangle Creator**.
 
 ---
 
 ## Installing and using a generated plugin
 
-A Phase 5 release contains `output/<plugin_slug>/` (source) and `output/<plugin_slug>_v<version>.zip` (upload package):
+A Phase 5 release contains `output/<plugin_slug>/` (LLM-generated `code.js`/`ui.html` plus deterministic `manifest.json`) and `output/<plugin_slug>_v<version>.zip`:
 
 1. Unzip the release (or use the `output/<plugin_slug>/` folder directly).
-2. In Figma Desktop, open **Plugins → Development → Import plugin from manifest…** and select `manifest.json`.
-3. If Figma rejects the placeholder ID, replace `"PLUGIN_ID_PLACEHOLDER"` with an ID from a Figma plugin you create, or use Figma's publishing flow, which assigns an ID.
+2. In Figma Desktop, create a plugin via **Plugins → Development → New plugin…** to obtain a real Figma plugin ID (or assign one during Community publishing), and replace `"PLUGIN_ID_PLACEHOLDER"` in `manifest.json` with that ID. (`"PLUGIN_ID_PLACEHOLDER"` is an internal validator sentinel required during Phase 4, not an importable Figma plugin ID.)
+3. Open **Plugins → Development → Import plugin from manifest…** and select `manifest.json`.
 4. Run the plugin from **Plugins → Development → [plugin name]**.
 5. For Community publishing, use `pipeline_meta/<slug>_<timestamp>/plugin_metadata.json` and `community_assets.json` as listing copy/spec; the pipeline does not produce icon or screenshot images.
 
@@ -291,10 +296,13 @@ A Phase 5 release contains `output/<plugin_slug>/` (source) and `output/<plugin_
 
 ## Testing and checks
 
-- There is **no automated pytest suite** in this repository (`tests/` is listed in `.gitignore`).
-- The static validator used by Phase 4 is exercised offline by `python examples/verify_sample.py` against the sample plugin.
-- Python syntax compilation of `pipeline/` was used as a basic check.
-- Full phases 1–5 were not run during the documentation review (no API keys); the live pipeline depends on external services and quotas.
+Run the offline unit test suite (exercises the hand-written sample contract, message handling, deterministic manifest builder, and static validator without API keys):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+You can also validate the sample fixture directly with `python examples/verify_sample.py`. Full phases 1–5 were not run during the documentation review (no API keys); the live pipeline depends on external services and quotas.
 
 ---
 
@@ -303,7 +311,7 @@ A Phase 5 release contains `output/<plugin_slug>/` (source) and `output/<plugin_
 - **External keys and quotas:** Phase 1 needs an Apify actor run plus Groq; Phase 4 needs NVIDIA NIM access. Model IDs in `config.yaml` can be deprecated by providers.
 - **Sequential files only:** Phases read fixed paths under `results/` and `logs/`; there is no per-run project directory or resume command beyond rerunning phases.
 - **Static validation only:** `esprima2` checks syntax and a small pattern list; it cannot prove the generated plugin runs correctly in Figma. No Figma runtime test is automated.
-- **Placeholder plugin ID:** Generated manifests always use `PLUGIN_ID_PLACEHOLDER` (enforced by the validator) and need a real ID for local import or publishing.
+- **Placeholder plugin ID:** Generated and sample manifests use `"PLUGIN_ID_PLACEHOLDER"` as an internal sentinel enforced by `static_validator.py`. Replace it with a Figma-issued numeric ID before importing into Figma Desktop or publishing.
 - **No generated images:** `community_assets.json` is a specification; icons and screenshots are not created.
 - **Tracked SQLite cache:** `data/pipeline.db` contains 636 plugin idea rows from earlier discovery runs; with `reuse_previous_analysis: true` the pipeline can reuse those cached analyses.
 - **Untrusted LLM output:** Review generated code and metadata before publishing; the pipeline includes blocking patterns and retries, not a security audit.
