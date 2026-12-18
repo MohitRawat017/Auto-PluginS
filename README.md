@@ -307,10 +307,9 @@ A Phase 5 release contains `output/<plugin_slug>/` (source) and `output/<plugin_
 - **No generated images:** `community_assets.json` is a specification; icons and screenshots are not created.
 - **Tracked SQLite cache:** `data/pipeline.db` contains 636 plugin idea rows from earlier discovery runs; with `reuse_previous_analysis: true` the pipeline can reuse those cached analyses.
 - **Untrusted LLM output:** Review generated code and metadata before publishing; the pipeline includes blocking patterns and retries, not a security audit.
-- **No license file:** see [License](#license).
 
 ---
 
 ## License
 
-No `LICENSE` file is present in this repository. Add a license file before distributing or relying on reuse rights.
+MIT — see [LICENSE](LICENSE).
