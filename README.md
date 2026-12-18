@@ -252,7 +252,7 @@ python -m pipeline.phase4.run    # → output/<plugin_slug>/, logs/phase4_<run_i
 python -m pipeline.phase5.run    # → output/<plugin_slug>_v0.1.0.zip, pipeline_meta/<slug>_<timestamp>/
 ```
 
-Each command prints its result path or an alert path. If a phase stops, check `logs/phase*_alert.json`. These commands were not executed in the review environment because no API keys were available; the module entry points and their required environment variables were checked in code.
+Each command prints its result path or an alert path. If a phase stops, check `logs/phase*_alert.json`. Note that running the pipeline phases makes live requests to Apify, Groq, and NVIDIA NIM using your `.env` credentials; for an offline check without API keys, run `examples/verify_sample.py` or the unit test suite below.
 
 ---
 
