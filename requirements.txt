@@ -1,5 +1,7 @@
 apify-client
 groq
+httpx
+openai
 PyYAML
 python-dotenv
 pytrends

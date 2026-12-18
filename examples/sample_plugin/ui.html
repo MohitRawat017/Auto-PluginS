@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 16px;
+        color: #1f2937;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 12px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px 8px;
+        margin-bottom: 12px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+      }
+      button {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #2563eb;
+        color: #ffffff;
+        cursor: pointer;
+      }
+      button:last-child {
+        background: #ffffff;
+        color: #374151;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sample Rectangle Creator</h1>
+    <label for="count">How many rectangles? (1–20)</label>
+    <input id="count" type="number" min="1" max="20" value="3" />
+    <div class="actions">
+      <button id="create" type="button">Create rectangles</button>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+    <script>
+      var countInput = document.getElementById("count");
+      var createButton = document.getElementById("create");
+      var cancelButton = document.getElementById("cancel");
+
+      createButton.addEventListener("click", function () {
+        parent.postMessage(
+          { pluginMessage: { type: "create-rectangles", count: Number(countInput.value) } },
+          "*"
+        );
+      });
+
+      cancelButton.addEventListener("click", function () {
+        parent.postMessage({ pluginMessage: { type: "cancel" } }, "*");
+      });
+    </script>
+  </body>
+</html>

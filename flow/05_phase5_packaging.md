@@ -51,7 +51,7 @@ output/
       ├── code.js
       ├── ui.html (optional)
       └── README.md
-  └── <plugin_slug>_v<version>.zip  <-- Uploadable Figma distribution file
+  └── <plugin_slug>_v<version>.zip  <-- Release archive (replace PLUGIN_ID_PLACEHOLDER in manifest.json with a Figma ID before import/publishing)
 
 pipeline_meta/
   └── <plugin_slug>_<timestamp>/

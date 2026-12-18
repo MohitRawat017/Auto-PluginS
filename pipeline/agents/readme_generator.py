@@ -11,8 +11,8 @@ _PLACEHOLDER_README = """# {name}
 ## How to install
 
 1. Open Figma Desktop
-2. Go to Plugins → Development → Import plugin from manifest
-3. Select the `manifest.json` file
+2. Create or open a development plugin (`Plugins → Development → New plugin…`) and replace `"PLUGIN_ID_PLACEHOLDER"` in `manifest.json` with your numeric Figma plugin ID
+3. Go to `Plugins → Development → Import plugin from manifest…` and select the `manifest.json` file
 
 ## Features
 
@@ -47,8 +47,9 @@ def generate_readme(
         "## Known limitations\n\n"
         "For 'How to install', always include:\n"
         "1. Open Figma Desktop\n"
-        "2. Plugins → Development → Import plugin from manifest\n"
-        "3. Select manifest.json\n\n"
+        "2. Create a plugin shell (Plugins → Development → New plugin…) and replace "
+        '"PLUGIN_ID_PLACEHOLDER" in manifest.json with the generated numeric plugin ID\n'
+        "3. Plugins → Development → Import plugin from manifest… and select manifest.json\n\n"
         "Output only the markdown. No explanation."
     )
     user = (
